@@ -56,6 +56,8 @@ jobs:
           pip install buildozer==1.5.0 python-for-android==2024.1.21 cython==0.29.36
 
       - name: Compilar APK
+        env:
+          PIP_CONSTRAINT: ${{ github.workspace }}/pip-constraints.txt
         run: buildozer android debug
 
       - name: Guardar APK
