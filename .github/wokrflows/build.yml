@@ -1,0 +1,73 @@
+name: Compilar APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip \
+            autoconf libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev \
+            libtinfo6 cmake libffi-dev libssl-dev libltdl-dev
+
+      - name: Instalar Buildozer y herramientas compatibles
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "buildozer==1.5.0" "python-for-android==2024.1.21" "Cython==0.29.36" "setuptools<70"
+          buildozer --version
+
+      - name: Compilar APK
+        run: |
+          buildozer -v android debug
+
+      - name: Mostrar registros si falla
+        if: failure()
+        run: |
+          echo "===== REGISTROS DE COMPILACION ====="
+          find .buildozer -type f \( -name "*.log" -o -name "build.log" \) -print
+          find .buildozer -type f \( -name "*.log" -o -name "build.log" \) -exec tail -n 200 {} \; || true
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Calculadora-APK
+          path: bin/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Guardar registros de error
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: registros-compilacion
+          path: .buildozer/**/*.log
+          if-no-files-found: warn
+          retention-days: 7
