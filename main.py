@@ -81,6 +81,21 @@ def mostrar_numero(numero):
     return f"{numero:.10g}"
 
 
+def adaptar_fuente(widget, tamano_base, ancho_caracter=0.62):
+    def actualizar_fuente(*_):
+        if widget.width <= 0 or widget.height <= 0:
+            return
+        lineas = (widget.text or " ").splitlines() or [" "]
+        caracteres = max(len(linea) for linea in lineas)
+        alto_linea = 1.2 * max(1, len(lineas))
+        ajuste_ancho = widget.width / max(1, caracteres * ancho_caracter)
+        ajuste_alto = widget.height / alto_linea
+        widget.font_size = min(sp(tamano_base), ajuste_ancho, ajuste_alto)
+
+    widget.bind(size=actualizar_fuente, text=actualizar_fuente)
+    actualizar_fuente()
+
+
 # ---------------------------------------------------------
 # COMPONENTES VISUALES
 # ---------------------------------------------------------
@@ -91,14 +106,17 @@ class FondoPremium(FloatLayout):
         super().__init__(**kwargs)
         with self.canvas.before:
             Color(0.0, 0.45, 0.38, 0.10)
-            self.halo1 = Ellipse(size=(dp(310), dp(310)))
+            self.halo1 = Ellipse()
             Color(0.0, 0.72, 0.59, 0.055)
-            self.halo2 = Ellipse(size=(dp(230), dp(230)))
+            self.halo2 = Ellipse()
         self.bind(size=self._posicionar, pos=self._posicionar)
 
     def _posicionar(self, *_):
+        escala = min(self.width, self.height)
+        self.halo1.size = (escala * 0.72, escala * 0.72)
+        self.halo2.size = (escala * 0.54, escala * 0.54)
         self.halo1.pos = (self.x + self.width * 0.48, self.y + self.height * 0.55)
-        self.halo2.pos = (self.x - dp(125), self.y + self.height * 0.08)
+        self.halo2.pos = (self.x - self.width * 0.28, self.y + self.height * 0.08)
 
 
 class GlassCard(BoxLayout):
@@ -142,6 +160,7 @@ class PremiumButton(Button):
             "equal": TEAL,
         }
         self._face_color = self._colors[kind]
+        tamano_base = 22 if kind == "number" else 18
         with self.canvas.before:
             Color(0, 0, 0, 0.34)
             self.shadow = RoundedRectangle(radius=[dp(19)])
@@ -154,11 +173,20 @@ class PremiumButton(Button):
             self.color = TEAL_SOFT
         elif kind == "function":
             self.color = MINT
-            self.font_size = sp(15)
+            tamano_base = 15
         elif kind == "equal":
             self.color = (0.01, 0.10, 0.085, 1)
-            self.font_size = sp(26)
+            tamano_base = 26
+        self._tamano_base = tamano_base
         self.bind(pos=self._sync, size=self._sync, state=self._state)
+        self.bind(size=self._ajustar_fuente, text=self._ajustar_fuente)
+        self._ajustar_fuente()
+
+    def _ajustar_fuente(self, *_):
+        if self.width <= 0 or self.height <= 0:
+            return
+        ajuste_ancho = self.width / max(1, len(self.text) * 0.68)
+        self.font_size = min(sp(self._tamano_base), self.height * 0.48, ajuste_ancho)
 
     def _sync(self, *_):
         self.shadow.pos = (self.x, self.y - dp(3))
@@ -213,8 +241,8 @@ class Calculadora(FloatLayout):
 
         self.contenido = BoxLayout(
             orientation="vertical",
-            padding=[dp(17), dp(15), dp(17), dp(13)],
-            spacing=dp(13),
+            padding=[dp(16), dp(12), dp(16), dp(10)],
+            spacing=dp(8),
         )
         self.add_widget(self.contenido)
         self._crear_encabezado()
@@ -224,19 +252,21 @@ class Calculadora(FloatLayout):
         self._crear_historial()
 
     def _crear_encabezado(self):
-        header = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        header = BoxLayout(size_hint_y=0.09, spacing=dp(8))
         textos = BoxLayout(orientation="vertical", spacing=dp(1))
         titulo = Label(text="CALCULADORA", color=WHITE, bold=True,
                        font_size=sp(19), halign="left", valign="middle")
         titulo.bind(size=titulo.setter("text_size"))
+        adaptar_fuente(titulo, 19)
         subtitulo = Label(text="SMART  •  SIMPLE  •  PREMIUM", color=MUTED,
                           font_size=sp(8.5), halign="left", valign="middle")
         subtitulo.bind(size=subtitulo.setter("text_size"))
+        adaptar_fuente(subtitulo, 8.5)
         textos.add_widget(titulo)
         textos.add_widget(subtitulo)
         header.add_widget(textos)
         header.add_widget(BoxLayout())
-        icono = HistoryIcon(size_hint=(None, 1), width=dp(48))
+        icono = HistoryIcon(size_hint=(0.14, 1))
         icono.bind(on_release=self.alternar_historial)
         header.add_widget(icono)
         self.contenido.add_widget(header)
@@ -244,18 +274,20 @@ class Calculadora(FloatLayout):
     def _crear_pantalla(self):
         self.panel_pantalla = GlassCard(
             orientation="vertical", padding=[dp(19), dp(14)],
-            spacing=dp(4), size_hint_y=0.29, fill=(0.025, 0.105, 0.11, 0.96)
+            spacing=dp(4), size_hint_y=0.27, fill=(0.025, 0.105, 0.11, 0.96)
         )
-        fila = BoxLayout(size_hint_y=None, height=dp(25))
+        fila = BoxLayout(size_hint_y=0.16)
         self.estado = Label(text="●  READY TO CALCULATE", color=TEAL_SOFT,
                             font_size=sp(9), halign="left", valign="middle")
         self.estado.bind(size=self.estado.setter("text_size"))
+        adaptar_fuente(self.estado, 9)
         fila.add_widget(self.estado)
         fila.add_widget(BoxLayout())
         self.panel_pantalla.add_widget(fila)
         self.operacion_label = Label(text="", color=MUTED, font_size=sp(13),
-                                     halign="right", valign="middle", size_hint_y=0.28)
+                                     halign="right", valign="middle", size_hint_y=0.24)
         self.operacion_label.bind(size=self.operacion_label.setter("text_size"))
+        adaptar_fuente(self.operacion_label, 13)
         self.panel_pantalla.add_widget(self.operacion_label)
         self.pantalla = TextInput(
             text="0", readonly=True, multiline=False, halign="right",
@@ -263,11 +295,12 @@ class Calculadora(FloatLayout):
             cursor_color=TEAL, background_normal="", background_active="",
             background_color=(0, 0, 0, 0), padding=[dp(2), dp(7)],
         )
+        adaptar_fuente(self.pantalla, 43)
         self.panel_pantalla.add_widget(self.pantalla)
         self.contenido.add_widget(self.panel_pantalla)
 
     def _crear_teclado(self):
-        teclado = GridLayout(cols=5, spacing=dp(9), padding=[0, dp(3)], size_hint_y=0.66)
+        teclado = GridLayout(cols=5, spacing=dp(8), padding=[0, dp(2)], size_hint_y=0.59)
         teclas = [
             ("AC", "DEL", "(", ")", "÷"),
             ("7", "8", "9", "%", "×"),
@@ -291,9 +324,10 @@ class Calculadora(FloatLayout):
         self.contenido.add_widget(teclado)
 
     def _crear_pie(self):
-        pie = BoxLayout(size_hint_y=None, height=dp(24), spacing=dp(5))
+        pie = BoxLayout(size_hint_y=0.05, spacing=dp(5))
         pie.add_widget(BoxLayout())
         marca = Label(text="DESIGNED FOR EVERYDAY", color=MUTED, font_size=sp(9))
+        adaptar_fuente(marca, 9)
         pie.add_widget(marca)
         pie.add_widget(BoxLayout())
         self.contenido.add_widget(pie)
@@ -301,28 +335,32 @@ class Calculadora(FloatLayout):
     def _crear_historial(self):
         self.panel_historial = GlassCard(
             orientation="vertical", padding=dp(14), spacing=dp(11),
-            size_hint=(None, 1), width=dp(270), opacity=0,
+            size_hint=(None, 1), opacity=0,
             fill=(0.018, 0.075, 0.08, 0.98), radius=23
         )
         titulo = Label(text="HISTORIAL", color=WHITE, bold=True,
-                       font_size=sp(16), size_hint_y=None, height=dp(34),
+                       font_size=sp(16), size_hint_y=0.09,
                        halign="left", valign="middle")
         titulo.bind(size=titulo.setter("text_size"))
+        adaptar_fuente(titulo, 16)
         self.panel_historial.add_widget(titulo)
         detalle = Label(text="TUS CÁLCULOS RECIENTES", color=MUTED,
-                        font_size=sp(8.5), size_hint_y=None, height=dp(18),
+                        font_size=sp(8.5), size_hint_y=0.07,
                         halign="left", valign="middle")
         detalle.bind(size=detalle.setter("text_size"))
+        adaptar_fuente(detalle, 8.5)
         self.panel_historial.add_widget(detalle)
         self.texto_historial = Label(
             text="Todavía no hay operaciones.\n\nTus cálculos aparecerán aquí.",
             color=WHITE, font_size=sp(12), halign="left", valign="top"
         )
         self.texto_historial.bind(size=self.texto_historial.setter("text_size"))
+        adaptar_fuente(self.texto_historial, 12)
         self.panel_historial.add_widget(self.texto_historial)
         limpiar = PremiumButton("BORRAR HISTORIAL", kind="operator",
-                                size_hint_y=None, height=dp(43))
-        limpiar.font_size = sp(11)
+                                size_hint_y=0.14)
+        limpiar._tamano_base = 11
+        limpiar._ajustar_fuente()
         limpiar.bind(on_release=self.limpiar_historial)
         self.panel_historial.add_widget(limpiar)
         self.panel_historial.disabled = True
@@ -331,6 +369,7 @@ class Calculadora(FloatLayout):
         self._reposicionar_historial()
 
     def _reposicionar_historial(self, *_):
+        self.panel_historial.width = self.width * 0.82
         self.panel_historial.height = self.height
         self.panel_historial.y = self.y
         self.panel_historial.x = self.right if not self.historial_visible else self.right - self.panel_historial.width
@@ -438,9 +477,7 @@ class CalculadoraApp(App):
     def build(self):
         self.title = "Calculadora"
         Window.clearcolor = BG
-        Window.size = (440, 760)
-        Window.minimum_width = 320
-        Window.minimum_height = 560
+        Window.fullscreen = True
         return Calculadora()
 
 

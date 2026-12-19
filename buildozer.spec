@@ -8,7 +8,7 @@ source.exclude_dirs = .git,.github,tests,bin,.buildozer,__pycache__
 version = 1.0.0
 requirements = hostpython3==3.11.9,python3==3.11.9,kivy==2.3.1
 orientation = portrait
-fullscreen = 0
+fullscreen = 1
 icon.filename = %(source.dir)s/assets/icon.png
 presplash.filename = %(source.dir)s/assets/presplash.png
 
