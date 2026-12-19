@@ -15,7 +15,6 @@ presplash.filename = %(source.dir)s/assets/presplash.png
 # Android
 android.archs = arm64-v8a, armeabi-v7a
 android.build_tools_version = 35.0.0
-android.skip_update = True
 android.ndk = 25b
 android.minapi = 23
 android.api = 33
